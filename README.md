@@ -72,6 +72,14 @@ NoVa/
 └── README.md
 ```
 
+## Deployment Options
+
+| Platform | Notes |
+|----------|-------|
+| **PC / Mac / Laptop** | Standard setup, great for development |
+| **Raspberry Pi** | Low-power, always-on server |
+| **Arduino UNO Q** | Quad-core Qualcomm SoC with Linux — runs this server natively as a compact, dedicated surveillance hub |
+
 ## Requirements
 
 - Python 3.10+
