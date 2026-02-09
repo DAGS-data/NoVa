@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NoVa System</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #111; color: #eee; min-height: 100vh; }
+  header { padding: 16px 24px; background: #1a1a1a; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 1.25rem; font-weight: 600; }
+  #refresh-btn { background: #333; border: 1px solid #555; color: #eee; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 0.85rem; }
+  #refresh-btn:hover { background: #444; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 16px; padding: 16px; }
+  .cam-card { background: #1a1a1a; border-radius: 8px; overflow: hidden; border: 1px solid #333; }
+  .cam-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; }
+  .cam-name { font-weight: 500; font-size: 0.95rem; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.online { background: #22c55e; }
+  .dot.offline { background: #ef4444; }
+  .cam-feed { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; display: flex; align-items: center; justify-content: center; }
+  .cam-feed img { width: 100%; height: 100%; object-fit: contain; }
+  .cam-feed .placeholder { color: #666; font-size: 0.9rem; }
+  @media (max-width: 540px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>NoVa System</h1>
+  <button id="refresh-btn" onclick="checkStatus()">Refresh Status</button>
+</header>
+<div class="grid" id="grid">
+  <div class="cam-card" style="grid-column:1/-1;text-align:center;padding:40px">
+    <span class="placeholder">Checking cameras...</span>
+  </div>
+</div>
+<script>
+const POLL_INTERVAL = 10000;
+const RECONNECT_DELAY = 5000;
+let cameras = [];
+
+async function checkStatus() {
+  try {
+    const res = await fetch('/api/cameras');
+    cameras = await res.json();
+    render();
+  } catch (e) {
+    console.error('Status check failed', e);
+    if (cameras.length === 0) {
+      document.getElementById('grid').innerHTML =
+        '<div class="cam-card" style="grid-column:1/-1;text-align:center;padding:40px"><span class="placeholder">Failed to load cameras</span></div>';
+    }
+  }
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const onlineCount = cameras.filter(c => c.online).length;
+  if (onlineCount === 0) {
+    const banner = document.createElement('div');
+    banner.className = 'cam-card';
+    banner.style.cssText = 'grid-column:1/-1;text-align:center;padding:48px 24px';
+    banner.innerHTML = `
+      <p style="font-size:1.1rem;color:#999;margin-bottom:8px">No cameras connected</p>
+      <p style="font-size:0.85rem;color:#555">${cameras.length} camera(s) configured — none are reachable on the network</p>`;
+    grid.appendChild(banner);
+  }
+  cameras.forEach(cam => {
+    const card = document.createElement('div');
+    card.className = 'cam-card';
+    card.innerHTML = `
+      <div class="cam-header">
+        <span class="cam-name">${cam.name}</span>
+        <span class="status">
+          <span class="dot ${cam.online ? 'online' : 'offline'}"></span>
+          ${cam.online ? 'Online' : 'Offline'}
+        </span>
+      </div>
+      <div class="cam-feed" id="feed-${cam.id}">
+        ${cam.online
+          ? `<img src="/stream/${cam.id}" alt="${cam.name}" onerror="handleStreamError(this, '${cam.id}')">`
+          : `<span class="placeholder">Camera Offline</span>`}
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function handleStreamError(img, camId) {
+  const feed = document.getElementById(`feed-${camId}`);
+  feed.innerHTML = '<span class="placeholder">Stream lost — reconnecting...</span>';
+  setTimeout(() => {
+    feed.innerHTML = `<img src="/stream/${camId}?t=${Date.now()}" alt="stream" onerror="handleStreamError(this, '${camId}')">`;
+  }, RECONNECT_DELAY);
+}
+
+checkStatus();
+setInterval(checkStatus, POLL_INTERVAL);
+</script>
+</body>
+</html>
